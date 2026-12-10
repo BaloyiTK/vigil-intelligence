@@ -69,7 +69,7 @@ pnpm --filter @vigil/mobile android --device
 
 ## Enrollment and authentication
 
-The enrollment function is `src/enrollment.ts`. Its caller must obtain a Firebase ID token after the owner completes the required MFA sign-in. The Firebase sign-in UI/provider is not yet configured. A Firebase Android app and matching package registration are required. Never put Firebase Admin service-account credentials in the mobile app.
+The enrollment function is `src/enrollment.ts`. The API supports Spark-compatible TOTP: obtain a base Firebase ID token after email/password sign-in, complete `POST /api/auth/mfa/setup` plus `/setup/confirm` during first-time enrollment or `/challenge` on later sign-ins, exchange the returned Firebase custom token with Firebase Auth, then pass the resulting ID token to privileged API calls. The app sign-in UI/provider is not yet configured. The Firebase Android app is registered as `com.vigil.mobile`; never put Firebase Admin service-account credentials or the TOTP encryption key in the mobile app.
 
 The API returns the device token once. The native Android module encrypts it with an Android Keystore key. The raw token is not stored in AsyncStorage, plain preferences, logs, or analytics.
 
