@@ -30,6 +30,8 @@ jobs:
         run: pnpm db:generate
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vigil_ci?schema=public
+      - name: Typecheck mobile TypeScript
+        run: pnpm --filter @vigil/mobile typecheck
       - name: Typecheck API
         run: pnpm typecheck:api
       - name: Build API
