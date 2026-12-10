@@ -42,6 +42,11 @@ class DeviceLocationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action != ACTION_START) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -193,6 +198,7 @@ class DeviceLocationService : Service() {
 
     companion object {
         const val ACTION_START = "com.vigil.mobile.action.START_LOCATION"
+        const val ACTION_STOP = "com.vigil.mobile.action.STOP_LOCATION"
         private const val CHANNEL_ID = "vigil_location"
         private const val NOTIFICATION_ID = 7401
         private const val MIN_UPDATE_INTERVAL_MS = 15_000L
@@ -207,6 +213,14 @@ class DeviceLocationService : Service() {
             } else {
                 context.startService(intent)
             }
+        }
+
+        fun stop(context: Context) {
+            context.startService(
+                Intent(context, DeviceLocationService::class.java).apply {
+                    action = ACTION_STOP
+                },
+            )
         }
     }
 }
