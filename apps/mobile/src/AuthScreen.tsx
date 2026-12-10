@@ -67,15 +67,14 @@ export default function AuthScreen(): React.JSX.Element {
       }
       const baseToken = await credential.user.getIdToken(true);
       try {
-        await mfaRequest('challenge', baseToken);
-        setPending({ mode: 'challenge', baseToken });
-        setMessage('Enter the current six-digit code from your authenticator app.');
-      } catch (error) {
-        if (!(error instanceof MfaRequestError) || error.status !== 409) throw error;
         const setup = await mfaRequest('setup', baseToken);
         if (!setup.secret) throw new Error('The service did not return an authenticator setup secret.');
         setPending({ mode: 'setup', baseToken, secret: setup.secret });
         setMessage('Add this secret to your authenticator app, then enter its six-digit code.');
+      } catch (error) {
+        if (!(error instanceof MfaRequestError) || error.status !== 409) throw error;
+        setPending({ mode: 'challenge', baseToken });
+        setMessage('Enter the current six-digit code from your authenticator app.');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to sign in.');
