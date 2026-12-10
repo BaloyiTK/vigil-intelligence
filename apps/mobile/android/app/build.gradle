@@ -7,6 +7,11 @@ react {
 }
 
 def enableProguardInReleaseBuilds = false
+def vigilApiBaseUrl = (project.findProperty("VIGIL_API_BASE_URL") ?: System.getenv("VIGIL_API_BASE_URL") ?: "").toString().trim()
+if (!vigilApiBaseUrl.isEmpty() && !vigilApiBaseUrl.startsWith("https://")) {
+    throw new GradleException("VIGIL_API_BASE_URL must use HTTPS.")
+}
+def escapedVigilApiBaseUrl = vigilApiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -14,12 +19,17 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     namespace "com.vigil.mobile"
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId "com.vigil.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "0.1.0"
+        buildConfigField "String", "VIGIL_API_BASE_URL", '"' + escapedVigilApiBaseUrl + '"'
     }
 
     buildTypes {
