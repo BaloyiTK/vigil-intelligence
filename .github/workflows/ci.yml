@@ -2,9 +2,9 @@ name: VIGIL CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/react-native-android-agent]
   pull_request:
-    branches: [main]
+    branches: [main, feat/react-native-android-agent]
 
 jobs:
   api-and-database:
