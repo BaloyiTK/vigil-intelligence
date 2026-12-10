@@ -10,7 +10,8 @@ Headers:
 Example body:
 {"platform":"ANDROID","displayName":"Owner Android phone"}
 
-The API verifies the Firebase ID token server-side, requires a verified email and (by default) an MFA sign-in claim, and associates the Firebase UID with the owner record. It then creates an active device record and returns device metadata plus deviceToken, a cryptographically random per-device secret shown only in this response.
+The API verifies the Firebase ID token server-side, requires a verified email and (by default) an MFA sign-in claim, and associates the Firebase UID with the owner record. Identity resolution uses the Firebase UID first. A verified email can link a legacy owner record only when that record has no Firebase UID; an account already linked to a different Firebase UID is rejected with HTTP 409. This prevents an email match from silently transferring an established owner identity.
+The API then creates an active device record and returns device metadata plus deviceToken, a cryptographically random per-device secret shown only in this response. A client must treat HTTP 409 during owner linking as a hard identity conflict and must not retry by changing the submitted email or creating a second owner identity.
 Only the SHA-256 hash of the device token is persisted. The client must immediately place the raw token in Android Keystore-backed encrypted storage and must not log it, include it in analytics, or expose it to the dashboard. If the response is lost, revoke the device credential and enroll again; the API cannot recover the original secret.
 Firebase Admin configuration is required on the API: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY. REQUIRE_OWNER_MFA defaults to true; set it to false only in a non-production development environment. Configure MFA in Firebase Authentication as well. The app must obtain the ID token through Firebase Authentication; never collect Firebase passwords in the VIGIL API.
 

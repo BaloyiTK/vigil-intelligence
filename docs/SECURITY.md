@@ -16,6 +16,7 @@
 - Firebase Authentication is the owner identity provider. The API accepts Firebase ID tokens only after server-side signature, issuer, audience and revocation verification through Firebase Admin.
 - Owner email must be verified. MFA is required unless REQUIRE_OWNER_MFA=false is explicitly set for a non-production development environment.
 - The client sends Authorization: Bearer <Firebase-ID-token> over HTTPS.
+- Owner records are matched by immutable Firebase UID first. A verified email may link an unlinked legacy record, but an email already linked to a different Firebase UID is rejected; email matching must never transfer an established identity.
 - Device enrollment is an explicit authenticated owner action. The API creates an active device record, returns a cryptographically random per-device credential once, and persists only its SHA-256 hash.
 - Never log or return the raw device credential again. Store it only in Android Keystore-backed encrypted storage.
 - Revoke a device by changing its status and clearing its credential hash. A dedicated owner-facing revoke/rotation workflow is still required before production.
