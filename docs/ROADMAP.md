@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Status reviewed: 2026-12-10.
+Status reviewed: 2026-12-11.
 
 **Active milestone: Milestone 2 — identity and device enrollment.**
 
