@@ -16,6 +16,7 @@
     "@react-native-community/cli": "15.0.1",
     "@react-native-community/cli-platform-android": "15.0.1",
     "@types/react": "^18.3.12",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@react-native/gradle-plugin": "0.76.5"
   }
 }
