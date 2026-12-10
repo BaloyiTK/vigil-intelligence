@@ -87,7 +87,7 @@ If secure credential storage fails after server enrollment, revoke the device se
 On PR #11 head `d6eed480`, CI passed Prisma validation, mobile TypeScript, Expo Android JavaScript export, API typecheck and API build. The Android debug-build job failed because Maven Central returned HTTP 429 while Gradle fetched a Kotlin plugin dependency. No physical Android-device or full Firebase-to-location end-to-end tests have been completed.
 
 Remaining application work:
-- Integrate the owner-device API in PR #5 with the mobile owner-device UI in PR #6, then merge the prerequisite stack.
+- Integrate the owner-device API now merged in PR #5 with the mobile owner-device UI in open PR #6, then merge the prerequisite stack.
 - Deploy the MFA API and database migration after the draft PR is reviewed and merged; the Render encryption key is saved and will take effect on the next deploy.
 - Build and install a fresh Android development APK, then verify Firebase sign-in, initial and repeat TOTP, owner enrollment/revocation, Keystore storage, Device Owner provisioning, foreground location and API ingestion on a physical test device.
 - Complete the planned FCM command path, offline retry integration, stale-location handling, PostGIS and dashboard work.

@@ -4,7 +4,7 @@ Status reviewed: 2026-12-10.
 
 **Active milestone: Milestone 2 — identity and device enrollment.**
 
-The implementation is staged across open, stacked pull requests. The live Render API is still on `feat/expo-dev-client-android` at commit `135010cf`. Firebase email/password and Spark TOTP client/API code is in draft PR #11 and is not deployed. `OWNER_MFA_ENCRYPTION_KEY` is now saved in Render; it was saved without triggering a deploy and will take effect on the next deployment.
+Enrollment and owner-device API PRs #4 and #5 have merged to main. Mobile client, Spark MFA and location work remains in open, stacked PRs. The live Render API is still on `feat/expo-dev-client-android` at commit `135010cf`. Firebase email/password and Spark TOTP client/API code is in draft PR #11 and is not deployed. `OWNER_MFA_ENCRYPTION_KEY` is now saved in Render; it was saved without triggering a deploy and will take effect on the next deployment.
 
 Status markers:
 - `[x]` Source or workflow exists in the current implementation branch.
@@ -27,8 +27,8 @@ Status markers:
 ## Milestone 2 — identity and device enrollment
 
 - [~] Firebase email/password, verified-email handling and Spark-compatible TOTP source are in draft PR #11. A complete role/permission model and live deployment remain outstanding.
-- [~] Owner verification and device-enrollment source are in open PRs #4 and #11. Audit coverage and end-to-end enrollment validation remain outstanding.
-- [~] Device revocation API/UI source is split between open PRs #5 and #6. PR #5 is not in the PR #11 branch stack. Recovery is administrator-led and out of band; there is no self-service recovery flow.
+- [~] Owner verification and enrollment API source from PR #4 is merged to main. Spark MFA integration is in draft PR #11; audit coverage and end-to-end enrollment validation remain outstanding.
+- [~] Device revocation and rotation API source from PR #5 is merged to main. The mobile UI remains in open PR #6 and is not yet integrated with the API on the live Render branch or in PR #11. Recovery is administrator-led and out of band; there is no self-service recovery flow.
 - [x] Add Android Device Admin receiver and Device Owner location-control proof-of-concept source.
 - [x] Generate the React Native Android/Expo client and connect the native-agent source in the open PR stack. Clean-device Device Owner provisioning and physical-device validation remain outstanding.
 
@@ -66,7 +66,7 @@ Status markers:
 
 ## Integration and validation snapshot
 
-- Open work is stacked: PR #6 depends on #4; PR #7 depends on #6; PRs #8 and #9 depend on #7; PR #11 depends on the #9 branch. PR #5 is separate and is not included in #11.
+- PRs #4 and #5 are merged to main. Open work remains stacked: PR #6 is still based on the #4 feature branch; PR #7 depends on #6; PRs #8 and #9 depend on #7; PR #11 depends on the #9 branch. PR #5 is merged to main but its code is not yet included in the Render branch or PR #11.
 - Render service `vigil-api` deploys from `feat/expo-dev-client-android`; the latest live deploy inspected is commit `135010cf`. PR #11 is draft and has not deployed.
 - On PR #11 head `d6eed480`, GitHub Actions passed Prisma validation, mobile TypeScript, Expo Android JavaScript export, API typecheck and API build. Android debug build failed during dependency resolution because Maven Central returned HTTP 429.
 - No physical Android-device or full Firebase-to-enrollment-to-location end-to-end test has been completed.
