@@ -28,7 +28,7 @@ Install the APK from the EAS build page or its QR code. Then start Metro from `a
 pnpm start
 ```
 
-Open the installed VIGIL development client and connect it to Metro. Rebuild the development client after native Kotlin, Android manifest, Gradle, or native dependency changes. JavaScript-only changes can use Metro without a new APK.
+Open the installed VIGIL development client and connect it to Metro. Rebuild the development client after native Kotlin, Android manifest, Gradle, native dependency, or Firebase Android config changes. JavaScript-only changes can use Metro without a new APK.
 
 Other profiles:
 - `preview`: internal-distribution Android APK.
@@ -69,7 +69,7 @@ pnpm --filter @vigil/mobile android --device
 
 ## Enrollment and authentication
 
-The enrollment function is `src/enrollment.ts`. The API supports Spark-compatible TOTP: obtain a base Firebase ID token after email/password sign-in, complete `POST /api/auth/mfa/setup` plus `/setup/confirm` during first-time enrollment or `/challenge` on later sign-ins, exchange the returned Firebase custom token with Firebase Auth, then pass the resulting ID token to privileged API calls. The app sign-in UI/provider is not yet configured. The Firebase Android app is registered as `com.vigil.mobile`; never put Firebase Admin service-account credentials or the TOTP encryption key in the mobile app.
+The enrollment function is `src/enrollment.ts`. The API supports Spark-compatible TOTP: obtain a base Firebase ID token after email/password sign-in, complete `POST /api/auth/mfa/setup` plus `/setup/confirm` during first-time enrollment or `/challenge` on later sign-ins, exchange the returned Firebase custom token with Firebase Auth, then pass the resulting ID token to privileged API calls. The Android client now uses Firebase Authentication email/password. It submits the base Firebase ID token to the VIGIL MFA endpoints for first-time TOTP setup or later challenges. The client exchanges the returned Firebase custom token, and the app opens only when the resulting ID token carries the `vigil_mfa` claim. The Firebase Android app config is stored in `android/app/google-services.json` and is registered as `com.vigil.mobile` in project `vigil-intelligence-a8778`; never put Firebase Admin service-account credentials or the TOTP encryption key in the mobile app.
 
 The API returns the device token once. The native Android module encrypts it with an Android Keystore key. The raw token is not stored in AsyncStorage, plain preferences, logs, or analytics.
 
