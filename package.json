@@ -7,9 +7,9 @@
     "dev:api": "pnpm --filter @vigil/api start:dev",
     "build:api": "pnpm --filter @vigil/api build",
     "typecheck:api": "pnpm --filter @vigil/api typecheck",
-    "db:generate": "prisma generate",
-    "db:validate": "prisma validate",
-    "db:format": "prisma format"
+    "db:generate": "pnpm --filter @vigil/api prisma:generate",
+    "db:validate": "pnpm --filter @vigil/api prisma:validate",
+    "db:format": "pnpm --filter @vigil/api prisma:format"
   },
   "devDependencies": {
     "prettier": "^3.5.0",
