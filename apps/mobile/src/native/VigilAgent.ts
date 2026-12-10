@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 
 type VigilAgentNative = {
+  getApiBaseUrl(): Promise<string>;
   isDeviceOwner(): Promise<boolean>;
   enableSystemLocation(): Promise<'enabled' | 'not_device_owner' | 'unsupported_android'>;
   storeEnrolledDevice(credentials: {
@@ -24,6 +25,7 @@ function requireAndroidModule(): VigilAgentNative {
 }
 
 export const VigilAgent = {
+  getApiBaseUrl: () => requireAndroidModule().getApiBaseUrl(),
   isDeviceOwner: () => requireAndroidModule().isDeviceOwner(),
   enableSystemLocation: () => requireAndroidModule().enableSystemLocation(),
   storeEnrolledDevice: (credentials: { deviceId: string; deviceToken: string; apiBaseUrl: string }) =>

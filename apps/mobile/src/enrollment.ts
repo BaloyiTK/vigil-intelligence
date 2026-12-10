@@ -1,4 +1,4 @@
-import { API_BASE_URL, assertApiConfigured } from './config';
+import { getApiBaseUrl } from './config';
 import { VigilAgent } from './native/VigilAgent';
 
 type EnrollmentResponse = {
@@ -18,14 +18,7 @@ export type EnrollmentResult = {
   enrollmentAt: string;
 };
 
-/**
- * Completes the authenticated API enrollment hand-off.
- *
- * The caller must obtain firebaseIdToken from Firebase Authentication after
- * the owner has completed the required MFA sign-in. The raw device token is
- * passed directly to the native module and encrypted by Android Keystore.
- * It is never written to AsyncStorage, app preferences, logs, or analytics.
- */
+/** The caller supplies a Firebase ID token from an owner session after MFA. */
 export async function enrollAndroidDevice(
   firebaseIdToken: string,
   displayName: string,
@@ -35,7 +28,7 @@ export async function enrollAndroidDevice(
     throw new Error('Device name must be between 2 and 80 characters.');
   }
 
-  const apiBaseUrl = assertApiConfigured();
+  const apiBaseUrl = await getApiBaseUrl();
   const response = await fetch(`${apiBaseUrl}/api/devices/enroll`, {
     method: 'POST',
     headers: {
@@ -47,18 +40,13 @@ export async function enrollAndroidDevice(
   });
 
   if (!response.ok) {
-    // Do not include response bodies: they may contain server or identity data.
     throw new Error(response.status === 401 || response.status === 403
       ? 'Owner authentication or MFA verification was not accepted.'
       : `Device enrollment failed (HTTP ${response.status}).`);
   }
 
   const enrollment = await response.json() as EnrollmentResponse;
-  if (
-    !enrollment.device?.id ||
-    typeof enrollment.deviceToken !== 'string' ||
-    enrollment.deviceToken.length < 32
-  ) {
+  if (!enrollment.device?.id || typeof enrollment.deviceToken !== 'string' || enrollment.deviceToken.length < 32) {
     throw new Error('The VIGIL service returned an invalid enrollment response.');
   }
 
@@ -66,11 +54,9 @@ export async function enrollAndroidDevice(
     await VigilAgent.storeEnrolledDevice({
       deviceId: enrollment.device.id,
       deviceToken: enrollment.deviceToken,
-      apiBaseUrl: API_BASE_URL,
+      apiBaseUrl,
     });
   } catch {
-    // Best-effort server-side cleanup is not available yet. Never retain or
-    // expose the one-time credential in JS state after secure-store failure.
     throw new Error('Enrollment was created, but secure credential storage failed. Contact support to revoke this device.');
   }
 

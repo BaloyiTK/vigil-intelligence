@@ -1,11 +1,16 @@
-// Set this value through the native build's environment/configuration before release.
-// Device credentials are provisioned separately by the authenticated enrollment API.
-export const API_BASE_URL: string = '';
+import { VigilAgent } from './native/VigilAgent';
 
-export function assertApiConfigured(): string {
-  const endpoint = String(API_BASE_URL);
-  if (endpoint.length === 0 || !endpoint.startsWith('https://')) {
+/** The API endpoint is injected into Android BuildConfig at build time. */
+export async function getApiBaseUrl(): Promise<string> {
+  const configured = (await VigilAgent.getApiBaseUrl()).trim().replace(/\/$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(configured);
+  } catch {
     throw new Error('VIGIL API endpoint has not been configured for this build.');
   }
-  return endpoint;
+  if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+    throw new Error('VIGIL API endpoint must be a valid HTTPS URL.');
+  }
+  return configured;
 }

@@ -14,6 +14,11 @@ class VigilAgentModule(
     override fun getName(): String = "VigilAgent"
 
     @ReactMethod
+    fun getApiBaseUrl(promise: Promise) {
+        promise.resolve(BuildConfig.VIGIL_API_BASE_URL)
+    }
+
+    @ReactMethod
     fun isDeviceOwner(promise: Promise) {
         try {
             promise.resolve(DeviceOwnerLocationController(reactContext).isDeviceOwner())
