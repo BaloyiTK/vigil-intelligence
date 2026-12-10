@@ -6,8 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { getFirebaseAdminAuth } from './firebase-admin';
 
 export type VigilOwnerClaims = {
   uid: string;
@@ -16,6 +15,7 @@ export type VigilOwnerClaims = {
 };
 
 type AuthenticatedRequest = Request & { user?: VigilOwnerClaims };
+type MfaTokenClaims = { vigil_mfa?: unknown };
 
 @Injectable()
 export class FirebaseAuthGuard implements CanActivate {
@@ -25,24 +25,15 @@ export class FirebaseAuthGuard implements CanActivate {
     const match = typeof authorization === 'string' ? /^Bearer ([^\s]+)$/.exec(authorization) : null;
     if (!match) throw new UnauthorizedException('A Firebase owner access token is required');
 
-    const projectId = process.env.FIREBASE_PROJECT_ID;
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-    if (!projectId || !clientEmail || !privateKey) {
-      throw new ServiceUnavailableException('Owner authentication is not configured');
-    }
-
+    const auth = getFirebaseAdminAuth();
     try {
-      const app = getApps()[0] ?? initializeApp({
-        credential: cert({ projectId, clientEmail, privateKey }),
-        projectId,
-      });
-      const decoded = await getAuth(app).verifyIdToken(match[1], true);
+      const decoded = await auth.verifyIdToken(match[1], true);
       if (!decoded.uid || !decoded.email || decoded.email_verified !== true) {
         throw new UnauthorizedException('A verified owner account is required');
       }
-      // Require a Firebase MFA sign-in claim unless an explicit local-only override is set.
-      if (process.env.REQUIRE_OWNER_MFA !== 'false' && !decoded.firebase?.sign_in_second_factor) {
+      const hasFirebaseMfa = Boolean(decoded.firebase?.sign_in_second_factor);
+      const hasVigilMfa = (decoded as typeof decoded & MfaTokenClaims).vigil_mfa === true;
+      if (process.env.REQUIRE_OWNER_MFA !== 'false' && !hasFirebaseMfa && !hasVigilMfa) {
         throw new UnauthorizedException('Multi-factor authentication is required for owner access');
       }
       request.user = {
@@ -52,7 +43,7 @@ export class FirebaseAuthGuard implements CanActivate {
       };
       return true;
     } catch (error) {
-      if (error instanceof UnauthorizedException) throw error;
+      if (error instanceof UnauthorizedException || error instanceof ServiceUnavailableException) throw error;
       throw new UnauthorizedException('Owner access token is invalid or expired');
     }
   }
