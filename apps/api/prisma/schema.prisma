@@ -41,16 +41,17 @@ enum LocationSource {
 }
 
 model User {
-  id             String         @id @default(uuid()) @db.Uuid
-  email          String         @unique
-  displayName    String
-  status         UserStatus     @default(ACTIVE)
-  devices        Device[]
-  createdIncidents Incident[]   @relation("IncidentCreator")
+  id               String          @id @default(uuid()) @db.Uuid
+  email            String          @unique
+  firebaseUid      String?         @unique
+  displayName      String
+  status           UserStatus      @default(ACTIVE)
+  devices          Device[]
+  createdIncidents Incident[]      @relation("IncidentCreator")
   uploadedEvidence EvidenceAsset[] @relation("EvidenceUploader")
-  auditEvents    AuditLog[]
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  auditEvents      AuditLog[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@index([status])
 }

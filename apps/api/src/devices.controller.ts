@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Headers,
   HttpCode,
@@ -6,12 +7,16 @@ import {
   HttpStatus,
   Param,
   Post,
-  Body,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
-import { LocationSource } from '@prisma/client';
+import { createHash, randomBytes } from 'node:crypto';
+import { Request } from 'express';
+import { DevicePlatform, LocationSource } from '@prisma/client';
 import { PrismaService } from './prisma.service';
+import { FirebaseAuthGuard, VigilOwnerClaims } from './firebase-auth.guard';
 
+type AuthenticatedRequest = Request & { user: VigilOwnerClaims };
 type LocationPayload = {
   eventId?: unknown;
   latitude?: unknown;
@@ -23,16 +28,84 @@ type LocationPayload = {
   source?: unknown;
   capturedAt?: unknown;
 };
+type EnrollmentPayload = { platform?: unknown; displayName?: unknown };
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
-
 const isOptionalNumber = (value: unknown): value is number | undefined =>
   value === undefined || isFiniteNumber(value);
 
 @Controller('devices')
 export class DevicesController {
   constructor(private readonly prisma: PrismaService) {}
+
+  @Post('enroll')
+  @UseGuards(FirebaseAuthGuard)
+  @HttpCode(HttpStatus.CREATED)
+  async enroll(@Req() request: AuthenticatedRequest, @Body() body: EnrollmentPayload) {
+    const platform = body.platform;
+    const displayName = body.displayName;
+    if (
+      (platform !== DevicePlatform.ANDROID && platform !== DevicePlatform.IOS) ||
+      typeof displayName !== 'string' ||
+      displayName.trim().length < 2 ||
+      displayName.trim().length > 80
+    ) {
+      throw new HttpException('A supported platform and device name are required', HttpStatus.BAD_REQUEST);
+    }
+
+    const claims = request.user;
+    const existingUser = await this.prisma.user.findFirst({
+      where: { OR: [{ firebaseUid: claims.uid }, { email: claims.email }] },
+    });
+    let owner;
+    if (existingUser) {
+      if (existingUser.status !== 'ACTIVE') {
+        throw new HttpException('This owner account is not active', HttpStatus.FORBIDDEN);
+      }
+      owner = await this.prisma.user.update({
+        where: { id: existingUser.id },
+        data: { firebaseUid: claims.uid, email: claims.email, displayName: claims.name || existingUser.displayName },
+      });
+    } else {
+      owner = await this.prisma.user.create({
+        data: {
+          firebaseUid: claims.uid,
+          email: claims.email,
+          displayName: claims.name || claims.email.split('@')[0],
+        },
+      });
+    }
+
+    const deviceToken = randomBytes(32).toString('base64url');
+    const deviceKeyHash = createHash('sha256').update(deviceToken, 'utf8').digest('hex');
+    const device = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.device.create({
+        data: {
+          ownerId: owner.id,
+          platform,
+          displayName: displayName.trim(),
+          status: 'ACTIVE',
+          deviceKeyHash,
+          enrollmentAt: new Date(),
+        },
+        select: { id: true, platform: true, displayName: true, status: true, enrollmentAt: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: owner.id,
+          action: 'DEVICE_ENROLLED',
+          resourceType: 'DEVICE',
+          resourceId: created.id,
+          metadata: { platform, displayName: displayName.trim() },
+        },
+      });
+      return created;
+    });
+
+    // The raw credential is returned once. Only its SHA-256 hash is persisted.
+    return { device, deviceToken };
+  }
 
   @Post(':deviceId/location')
   @HttpCode(HttpStatus.ACCEPTED)
@@ -50,31 +123,19 @@ export class DevicesController {
       where: { id: deviceId, status: 'ACTIVE', deviceKeyHash: tokenHash },
       select: { id: true },
     });
-
-    if (!device) {
-      throw new HttpException('Device authentication failed', HttpStatus.UNAUTHORIZED);
-    }
+    if (!device) throw new HttpException('Device authentication failed', HttpStatus.UNAUTHORIZED);
 
     const { eventId, latitude, longitude, accuracyMeters, altitudeMeters, speedMps, headingDegrees, source, capturedAt } = body;
     if (
-      typeof eventId !== 'string' ||
-      eventId.length < 8 ||
-      eventId.length > 128 ||
-      !isFiniteNumber(latitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      !isFiniteNumber(longitude) ||
-      longitude < -180 ||
-      longitude > 180 ||
-      !isOptionalNumber(accuracyMeters) ||
-      !isOptionalNumber(altitudeMeters) ||
-      !isOptionalNumber(speedMps) ||
-      !isOptionalNumber(headingDegrees) ||
+      typeof eventId !== 'string' || eventId.length < 8 || eventId.length > 128 ||
+      !isFiniteNumber(latitude) || latitude < -90 || latitude > 90 ||
+      !isFiniteNumber(longitude) || longitude < -180 || longitude > 180 ||
+      !isOptionalNumber(accuracyMeters) || !isOptionalNumber(altitudeMeters) ||
+      !isOptionalNumber(speedMps) || !isOptionalNumber(headingDegrees) ||
       (accuracyMeters !== undefined && (accuracyMeters < 0 || accuracyMeters > 10000)) ||
       (speedMps !== undefined && speedMps < 0) ||
       (headingDegrees !== undefined && (headingDegrees < 0 || headingDegrees >= 360)) ||
-      typeof capturedAt !== 'string' ||
-      !Number.isFinite(Date.parse(capturedAt)) ||
+      typeof capturedAt !== 'string' || !Number.isFinite(Date.parse(capturedAt)) ||
       Date.parse(capturedAt) > Date.now() + 5 * 60 * 1000 ||
       !Object.values(LocationSource).includes(source as LocationSource)
     ) {
@@ -83,33 +144,20 @@ export class DevicesController {
 
     const existing = await this.prisma.locationEvent.findUnique({ where: { eventId } });
     if (existing) {
-      if (existing.deviceId !== device.id) {
-        throw new HttpException('Event identifier conflict', HttpStatus.CONFLICT);
-      }
+      if (existing.deviceId !== device.id) throw new HttpException('Event identifier conflict', HttpStatus.CONFLICT);
       return { accepted: true, duplicate: true, eventId };
     }
 
     await this.prisma.$transaction([
       this.prisma.locationEvent.create({
         data: {
-          deviceId: device.id,
-          eventId,
-          latitude,
-          longitude,
-          accuracyMeters,
-          altitudeMeters,
-          speedMps,
-          headingDegrees,
-          source: source as LocationSource,
+          deviceId: device.id, eventId, latitude, longitude, accuracyMeters,
+          altitudeMeters, speedMps, headingDegrees, source: source as LocationSource,
           capturedAt: new Date(capturedAt),
         },
       }),
-      this.prisma.device.update({
-        where: { id: device.id },
-        data: { lastSeenAt: new Date() },
-      }),
+      this.prisma.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } }),
     ]);
-
     return { accepted: true, duplicate: false, eventId };
   }
 }

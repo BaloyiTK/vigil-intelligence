@@ -2,9 +2,9 @@ name: VIGIL CI
 
 on:
   push:
-    branches: [main, feat/react-native-android-agent]
+    branches: [main, feat/react-native-android-agent, feat/secure-device-enrollment]
   pull_request:
-    branches: [main, feat/react-native-android-agent]
+    branches: [main, feat/react-native-android-agent, feat/secure-device-enrollment]
 
 jobs:
   api-and-database:
@@ -47,12 +47,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
