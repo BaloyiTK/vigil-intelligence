@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "205888263287",
+    "project_id": "vigil-intelligence-a8778",
+    "storage_bucket": "vigil-intelligence-a8778.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:205888263287:android:5908ae7b5dbbb08cf7a272",
+        "android_client_info": {
+          "package_name": "com.vigil.mobile"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyBO5kT8GPJ1nWeV7c8uWz7CPrYiKqKNzkM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
