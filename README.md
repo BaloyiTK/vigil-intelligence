@@ -4,7 +4,7 @@ VIGIL Intelligence is an Android-first, owner-authorised device location and inc
 
 ## Project status
 
-This repository is at the foundation stage. The initial milestone establishes the monorepo, backend foundation, database model and architecture/security documentation. Device management, live location collection, investigator workflows and evidence upload will be implemented as separately tested milestones.
+The repository now contains the API/database foundation, authenticated device-location ingestion, and an initial Kotlin Android agent source slice for Device Owner location control, encrypted device credentials and foreground location reporting. The React Native shell, enrollment/owner authentication, FCM command path, offline queue, dashboard and evidence workflows are still in progress. The Android Kotlin sources are not yet connected to a generated or device-tested React Native Android project.
 
 ## Technology
 
