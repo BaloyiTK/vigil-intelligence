@@ -4,7 +4,7 @@ VIGIL Intelligence is an Android-first, owner-authorised device location and inc
 
 ## Project status
 
-The repository now contains the API/database foundation, authenticated device-location ingestion, and an initial Kotlin Android agent source slice for Device Owner location control, encrypted device credentials and foreground location reporting. The React Native shell, enrollment/owner authentication, FCM command path, offline queue, dashboard and evidence workflows are still in progress. The Android Kotlin sources are not yet connected to a generated or device-tested React Native Android project.
+The repository now contains the API/database foundation, Kotlin Android agent source, and a generated Expo/React Native Android client with Firebase email/password and Spark TOTP sign-in source. Owner enrollment, device management, native location and offline-queue work are still split across open, stacked pull requests. The live Render API does not yet include the draft MFA PR, and no physical Android end-to-end test has been completed. See docs/ROADMAP.md for the verified status and dependencies.
 
 ## Technology
 
@@ -14,13 +14,13 @@ The repository now contains the API/database foundation, authenticated device-lo
 - Web command dashboard: React + TypeScript.
 - Maps: Google Maps Platform.
 - Object storage: private Cloudflare R2 buckets.
-- Messaging: Firebase Cloud Messaging (FCM).
+- Identity: Firebase Authentication email/password with VIGIL-issued TOTP MFA on Spark (implementation in draft PR #11).\n- Messaging: Firebase Cloud Messaging (FCM); command delivery is still planned.
 - Background processing: Redis-backed queues (planned).
 
 ## Repository layout
 
 - apps/api — NestJS backend.
-- apps/mobile — React Native Android client; native Android project to be generated.
+- apps/mobile — Expo/React Native Android client with a committed native Android project.
 - apps/web — React command dashboard (planned).
 - packages/shared — shared contracts and types (planned).
 - prisma — Prisma schema and migrations.
@@ -42,4 +42,4 @@ See docs/DEVELOPMENT.md for prerequisites and setup. Copy .env.example to .env a
 
 ## Current milestone
 
-Milestone 0 — repository foundation. See docs/ROADMAP.md.
+Milestone 2 — identity and device enrollment. Source implementation remains in open PRs and is not yet a single deployed, device-tested system. See docs/ROADMAP.md.
