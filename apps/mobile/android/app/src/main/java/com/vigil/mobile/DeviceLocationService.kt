@@ -11,6 +11,10 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -24,20 +28,26 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * Foreground location reporter. It is started only by an explicit, authorised
- * in-app action after the user has been shown the location-sharing disclosure.
- * The service does not start itself on boot and does not accept external intents.
+ * Foreground location reporter. It runs only after explicit owner action and
+ * keeps a visible ongoing notification while location sharing is active.
+ * Location events are encrypted in a bounded local outbox until the API accepts
+ * them; the outbox is retried on connectivity restoration and new fixes.
  */
 class DeviceLocationService : Service() {
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private lateinit var locationManager: LocationManager
     private lateinit var credentialStore: DeviceCredentialStore
+    private lateinit var eventQueue: LocationEventQueue
+    private lateinit var connectivityManager: ConnectivityManager
     private var listener: LocationListener? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         credentialStore = DeviceCredentialStore(this)
+        eventQueue = LocationEventQueue(this)
         createNotificationChannel()
     }
 
@@ -52,14 +62,15 @@ class DeviceLocationService : Service() {
             return START_NOT_STICKY
         }
 
-        val credentials = credentialStore.read()
-        if (credentials == null || !hasLocationPermission()) {
+        if (credentialStore.read() == null || !hasLocationPermission()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
         startForeground(NOTIFICATION_ID, buildNotification())
+        registerConnectivityCallback()
         beginUpdates()
+        networkExecutor.execute { flushPendingEvents() }
         return START_NOT_STICKY
     }
 
@@ -71,7 +82,7 @@ class DeviceLocationService : Service() {
 
         val locationListener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                uploadLocation(location)
+                queueLocation(location)
             }
 
             @Deprecated("Deprecated by Android")
@@ -81,10 +92,7 @@ class DeviceLocationService : Service() {
         }
         listener = locationListener
 
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-        )
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
         var registered = false
         for (provider in providers) {
             try {
@@ -107,12 +115,7 @@ class DeviceLocationService : Service() {
         if (!registered) stopSelf()
     }
 
-    private fun uploadLocation(location: Location) {
-        val credentials = credentialStore.read() ?: run {
-            stopSelf()
-            return
-        }
-
+    private fun queueLocation(location: Location) {
         val payload = JSONObject().apply {
             put("eventId", UUID.randomUUID().toString())
             put("latitude", location.latitude)
@@ -132,31 +135,75 @@ class DeviceLocationService : Service() {
             put("capturedAt", Instant.ofEpochMilli(location.time).toString())
         }
 
-        networkExecutor.execute {
-            var connection: HttpURLConnection? = null
-            try {
-                val endpoint = URL(
-                    "${credentials.apiBaseUrl}/api/devices/${credentials.deviceId}/location",
-                )
-                connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 10_000
-                    readTimeout = 10_000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("X-Vigil-Device-Token", credentials.deviceToken)
-                }
-                connection.outputStream.use {
-                    it.write(payload.toString().toByteArray(Charsets.UTF_8))
-                }
-                // A non-2xx response is deliberately not logged with credentials or coordinates.
-                connection.responseCode
+        try {
+            eventQueue.enqueue(payload)
+            networkExecutor.execute { flushPendingEvents() }
+        } catch (_: Exception) {
+            // Never log or expose coordinates. A failed local persist is not uploaded.
+        }
+    }
+
+    /**
+     * FIFO delivery with stable event IDs. The API treats retries idempotently.
+     * Transient/network/auth errors retain the event for a later retry. Invalid
+     * payloads are discarded so one malformed record cannot block the queue.
+     */
+    private fun flushPendingEvents() {
+        val credentials = credentialStore.read() ?: return
+        while (true) {
+            val batch = try {
+                eventQueue.peekBatch()
             } catch (_: Exception) {
-                // Offline retry queue is a separate milestone; never log sensitive location data.
-            } finally {
-                connection?.disconnect()
+                return
             }
+            if (batch.isEmpty()) return
+
+            for (event in batch) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val endpoint = URL(
+                        "${credentials.apiBaseUrl}/api/devices/${credentials.deviceId}/location",
+                    )
+                    connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Accept", "application/json")
+                        setRequestProperty("X-Vigil-Device-Token", credentials.deviceToken)
+                    }
+                    connection.outputStream.use {
+                        it.write(event.toString().toByteArray(Charsets.UTF_8))
+                    }
+                    val status = connection.responseCode
+                    when {
+                        status in 200..299 -> eventQueue.remove(event.optString("eventId"))
+                        status == 400 || status == 409 || status == 422 ->
+                            eventQueue.remove(event.optString("eventId"))
+                        else -> return // Retry later; do not spin on 401/403, 429, or 5xx.
+                    }
+                } catch (_: Exception) {
+                    return
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+        }
+    }
+
+    private fun registerConnectivityCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || networkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                networkExecutor.execute { flushPendingEvents() }
+            }
+        }
+        try {
+            connectivityManager.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        } catch (_: Exception) {
+            // New location fixes still trigger retries if callback registration is unavailable.
         }
     }
 
@@ -190,6 +237,9 @@ class DeviceLocationService : Service() {
 
     override fun onDestroy() {
         listener?.let { locationManager.removeUpdates(it) }
+        networkCallback?.let {
+            runCatching { connectivityManager.unregisterNetworkCallback(it) }
+        }
         networkExecutor.shutdownNow()
         super.onDestroy()
     }

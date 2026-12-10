@@ -10,6 +10,8 @@ React Native 0.76.5 TypeScript package and Android-first owner-authorised device
 - Android Keystore-backed AES-GCM encrypted storage for per-device API credentials.
 - Authenticated Android enrollment hand-off and owner device listing, revocation, and Android credential rotation clients.
 - Build-time HTTPS API endpoint injected through Android BuildConfig and exposed through the typed native bridge.
+- Encrypted offline location outbox: events are retained locally during network failures, retried when connectivity returns, and submitted in stable FIFO order with idempotent event IDs.
+- Outbox is capped at 500 events and expires records after 48 hours; queued coordinates are purged when device credentials are cleared.
 
 ## API endpoint configuration
 
@@ -43,6 +45,10 @@ The enrollment function is `src/enrollment.ts`. Its caller must obtain a Firebas
 The API returns the device token once. The native Android module encrypts it with an Android Keystore key. The raw token is not stored in AsyncStorage, plain preferences, logs, or analytics.
 
 If secure credential storage fails after server enrollment, revoke the device server-side before retrying.
+
+## Offline location delivery
+
+Location events are encrypted at rest with a dedicated Android Keystore AES-GCM key. The foreground service queues each captured fix before attempting delivery, retries queued events when Android reports network connectivity and when a new fix arrives, and removes an event only after an accepted response or a permanent payload rejection. Transient network errors, rate limits, server errors, and authentication failures leave events queued for a later attempt. The queue is FIFO, limited to 500 events, and drops records older than 48 hours. Clearing device enrollment also deletes the queued location history and its encryption key. This is a bounded recovery buffer, not a guarantee of delivery while the device is powered off, the app is force-stopped, or Android restricts background execution.
 
 ## Android limitations
 

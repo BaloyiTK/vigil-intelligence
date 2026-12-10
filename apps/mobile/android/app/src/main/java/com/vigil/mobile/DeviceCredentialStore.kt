@@ -10,11 +10,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Stores the per-device API credential encrypted with an Android Keystore key.
- * Plaintext credentials are returned only to the caller that needs to make
- * the authenticated HTTPS request. Never log this data.
- */
+/** Stores the per-device API credential encrypted with an Android Keystore key. */
 class DeviceCredentialStore(context: Context) {
     data class Credentials(
         val deviceId: String,
@@ -22,8 +18,8 @@ class DeviceCredentialStore(context: Context) {
         val apiBaseUrl: String,
     )
 
-    private val preferences =
-        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun save(credentials: Credentials) {
         require(credentials.deviceId.isNotBlank())
@@ -70,6 +66,7 @@ class DeviceCredentialStore(context: Context) {
 
     fun clear() {
         preferences.edit().remove(KEY_IV).remove(KEY_DATA).apply()
+        LocationEventQueue(appContext).clear()
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         keyStore.deleteEntry(KEY_ALIAS)
     }
@@ -78,10 +75,7 @@ class DeviceCredentialStore(context: Context) {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
 
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            ANDROID_KEY_STORE,
-        )
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
         generator.init(
             KeyGenParameterSpec.Builder(
                 KEY_ALIAS,
