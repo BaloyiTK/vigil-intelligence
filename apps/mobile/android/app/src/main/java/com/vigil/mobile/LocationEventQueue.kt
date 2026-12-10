@@ -12,11 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Small bounded encrypted outbox for location events. Coordinates are encrypted
- * at rest with an app-specific Android Keystore AES-GCM key. Oldest records are
- * evicted only when the hard queue limit is reached; expired records are pruned.
- */
+/** Encrypted, bounded Android Keystore outbox for captured location events. */
 class LocationEventQueue(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
@@ -51,15 +47,20 @@ class LocationEventQueue(context: Context) {
     }
 
     @Synchronized
-    fun size(): Int = readEvents().length()
+    fun clear() {
+        preferences.edit().clear().commit()
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        keyStore.deleteEntry(KEY_ALIAS)
+    }
 
     private fun pruneExpired(events: JSONArray) {
         val cutoff = System.currentTimeMillis() - MAX_AGE_MS
         val retained = JSONArray()
         for (index in 0 until events.length()) {
             val item = events.optJSONObject(index) ?: continue
-            val capturedAt = item.optString("capturedAt")
-            val timestamp = runCatching { java.time.Instant.parse(capturedAt).toEpochMilli() }.getOrNull()
+            val timestamp = runCatching {
+                java.time.Instant.parse(item.optString("capturedAt")).toEpochMilli()
+            }.getOrNull()
             if (timestamp != null && timestamp >= cutoff) retained.put(item)
         }
         while (events.length() > 0) events.remove(0)
@@ -74,7 +75,6 @@ class LocationEventQueue(context: Context) {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP)))
             JSONArray(cipher.doFinal(Base64.decode(dataText, Base64.NO_WRAP)).toString(Charsets.UTF_8))
         } catch (_: Exception) {
-            // A corrupt/unreadable outbox must never crash the foreground service.
             JSONArray()
         }
     }
