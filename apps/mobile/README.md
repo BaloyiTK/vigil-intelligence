@@ -2,9 +2,39 @@
 
 React Native 0.76.9 with Expo SDK 52 and Expo Dev Client. Android-first owner-authorised device agent.
 
-## Development with Expo Dev Client
+## Cloud development builds with EAS
 
-VIGIL uses Expo Dev Client, not Expo Go. The development build includes the custom Kotlin VIGIL agent, Android Keystore integration, Device Owner support, and foreground location service.
+Build from the mobile app directory:
+
+```bash
+cd apps/mobile
+pnpm dlx eas-cli login
+pnpm dlx eas-cli init
+```
+
+During `eas init`, link this app to the VIGIL project in your Expo account. This writes the EAS project ID into the Expo app config. Do not commit credentials or API secrets.
+
+Create the `VIGIL_API_BASE_URL` environment variable in the Expo dashboard under the **development** environment. It must be the HTTPS URL of the deployed VIGIL API and reachable from the Android device. The variable is injected into the native Android build at build time.
+
+Start an internal Android development-client APK build:
+
+```bash
+pnpm dlx eas-cli build --platform android --profile development
+```
+
+Install the APK from the EAS build page or its QR code. Then start Metro from `apps/mobile`:
+
+```bash
+pnpm start
+```
+
+Open the installed VIGIL development client and connect it to Metro. Rebuild the development client after native Kotlin, Android manifest, Gradle, or native dependency changes. JavaScript-only changes can use Metro without a new APK.
+
+Other profiles:
+- `preview`: internal-distribution Android APK.
+- `production`: Android App Bundle for a release build.
+
+## Local development
 
 From the repository root:
 
@@ -13,7 +43,7 @@ pnpm install
 pnpm --filter @vigil/mobile typecheck
 ```
 
-Set the HTTPS API endpoint before building. The endpoint must be reachable by the Android device:
+For a local Android build, set the HTTPS API endpoint before building. The endpoint must be reachable by the Android device:
 
 Git Bash:
 ```bash
@@ -26,14 +56,6 @@ PowerShell:
 $env:VIGIL_API_BASE_URL = "https://your-api-host.example"
 pnpm --filter @vigil/mobile android --device
 ```
-
-The first Android run compiles and installs the VIGIL development client. Once installed, start Metro from the repository root:
-
-```bash
-pnpm --filter @vigil/mobile start
-```
-
-Open VIGIL on the device and connect to the development server. Keep the development server running while testing. After native dependencies or Kotlin/Gradle code changes, rebuild and reinstall the development client.
 
 ## Native implementation
 
