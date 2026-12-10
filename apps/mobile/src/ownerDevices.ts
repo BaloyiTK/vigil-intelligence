@@ -1,4 +1,4 @@
-import { API_BASE_URL, assertApiConfigured } from './config';
+import { getApiBaseUrl } from './config';
 import { VigilAgent } from './native/VigilAgent';
 
 export type OwnerDevice = {
@@ -25,7 +25,7 @@ function authHeaders(firebaseIdToken: string): HeadersInit {
 }
 
 async function ownerRequest<T>(path: string, firebaseIdToken: string, method = 'GET'): Promise<T> {
-  const baseUrl = assertApiConfigured();
+  const baseUrl = await getApiBaseUrl();
   const response = await fetch(`${baseUrl}/api/devices${path}`, {
     method,
     headers: authHeaders(firebaseIdToken),
@@ -66,12 +66,10 @@ export async function rotateOwnerDeviceToken(
     throw new Error('The VIGIL service returned an invalid replacement credential.');
   }
 
-  // Store directly in Android Keystore. Never put the raw credential in UI state,
-  // local storage, logs, or analytics. If this fails, revoke the device from the
-  // owner portal because the previous token has already been invalidated.
+  const apiBaseUrl = await getApiBaseUrl();
   await VigilAgent.storeEnrolledDevice({
     deviceId: device.id,
     deviceToken: result.deviceToken,
-    apiBaseUrl: API_BASE_URL,
+    apiBaseUrl,
   });
 }
