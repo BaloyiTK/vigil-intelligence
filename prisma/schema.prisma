@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+}
+
+enum DeviceStatus {
+  PENDING_ENROLLMENT
+  ACTIVE
+  LOST_OR_STOLEN
+  REVOKED
+  INACTIVE
+}
+
+enum IncidentStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  CLOSED
+}
+
+enum LocationSource {
+  GNSS
+  NETWORK
+  FUSED
+  UNKNOWN
+}
+
+model User {
+  id             String         @id @default(uuid()) @db.Uuid
+  email          String         @unique
+  displayName    String
+  status         UserStatus     @default(ACTIVE)
+  devices        Device[]
+  createdIncidents Incident[]   @relation("IncidentCreator")
+  uploadedEvidence EvidenceAsset[] @relation("EvidenceUploader")
+  auditEvents    AuditLog[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([status])
+}
+
+model Device {
+  id                String          @id @default(uuid()) @db.Uuid
+  ownerId           String          @db.Uuid
+  owner             User            @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  platform          DevicePlatform
+  status            DeviceStatus    @default(PENDING_ENROLLMENT)
+  displayName       String
+  deviceKeyHash     String?         @unique
+  enrollmentAt      DateTime?
+  lastSeenAt        DateTime?
+  locationEvents    LocationEvent[]
+  incidentLinks     IncidentDevice[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([ownerId, status])
+  @@index([lastSeenAt])
+}
+
+model Incident {
+  id          String           @id @default(uuid()) @db.Uuid
+  createdById String           @db.Uuid
+  createdBy   User             @relation("IncidentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  title       String
+  description String?
+  status      IncidentStatus   @default(OPEN)
+  startedAt   DateTime         @default(now())
+  closedAt    DateTime?
+  devices     IncidentDevice[]
+  evidence    EvidenceAsset[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([createdById, status])
+  @@index([startedAt])
+}
+
+model IncidentDevice {
+  incidentId String   @db.Uuid
+  deviceId   String   @db.Uuid
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  linkedAt   DateTime @default(now())
+
+  @@id([incidentId, deviceId])
+  @@index([deviceId])
+}
+
+model LocationEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  deviceId        String         @db.Uuid
+  device          Device         @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  latitude        Decimal        @db.Decimal(9, 6)
+  longitude       Decimal        @db.Decimal(9, 6)
+  accuracyMeters  Decimal?       @db.Decimal(10, 2)
+  altitudeMeters  Decimal?       @db.Decimal(10, 2)
+  speedMps        Decimal?       @db.Decimal(10, 2)
+  headingDegrees  Decimal?       @db.Decimal(7, 2)
+  source          LocationSource @default(UNKNOWN)
+  capturedAt      DateTime
+  receivedAt      DateTime       @default(now())
+  eventId         String         @unique
+
+  @@index([deviceId, capturedAt])
+  @@index([receivedAt])
+}
+
+model EvidenceAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  incidentId   String   @db.Uuid
+  incident     Incident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  uploadedById String   @db.Uuid
+  uploadedBy   User     @relation("EvidenceUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  storageKey   String   @unique
+  fileName     String
+  contentType  String
+  byteSize     BigInt
+  sha256       String
+  capturedAt   DateTime?
+  uploadedAt   DateTime @default(now())
+
+  @@index([incidentId, uploadedAt])
+  @@index([uploadedById])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorId      String?  @db.Uuid
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  occurredAt   DateTime @default(now())
+
+  @@index([actorId, occurredAt])
+  @@index([resourceType, resourceId])
+  @@index([occurredAt])
+}
