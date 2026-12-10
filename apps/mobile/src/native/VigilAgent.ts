@@ -3,6 +3,13 @@ import { NativeModules, Platform } from 'react-native';
 type VigilAgentNative = {
   isDeviceOwner(): Promise<boolean>;
   enableSystemLocation(): Promise<'enabled' | 'not_device_owner' | 'unsupported_android'>;
+  storeEnrolledDevice(credentials: {
+    deviceId: string;
+    deviceToken: string;
+    apiBaseUrl: string;
+  }): Promise<boolean>;
+  hasEnrolledDevice(): Promise<boolean>;
+  clearEnrolledDevice(): Promise<boolean>;
   startLocationSharing(): Promise<boolean>;
   stopLocationSharing(): Promise<boolean>;
 };
@@ -19,6 +26,10 @@ function requireAndroidModule(): VigilAgentNative {
 export const VigilAgent = {
   isDeviceOwner: () => requireAndroidModule().isDeviceOwner(),
   enableSystemLocation: () => requireAndroidModule().enableSystemLocation(),
+  storeEnrolledDevice: (credentials: { deviceId: string; deviceToken: string; apiBaseUrl: string }) =>
+    requireAndroidModule().storeEnrolledDevice(credentials),
+  hasEnrolledDevice: () => requireAndroidModule().hasEnrolledDevice(),
+  clearEnrolledDevice: () => requireAndroidModule().clearEnrolledDevice(),
   startLocationSharing: () => requireAndroidModule().startLocationSharing(),
   stopLocationSharing: () => requireAndroidModule().stopLocationSharing(),
 };
