@@ -20,7 +20,10 @@ class LocationEventQueue(context: Context) {
     fun enqueue(event: JSONObject) {
         val events = readEvents()
         val eventId = event.optString("eventId")
-        if (eventId.isBlank() || events.any { it.optString("eventId") == eventId }) return
+        if (eventId.isBlank()) return
+        for (index in 0 until events.length()) {
+            if (events.optJSONObject(index)?.optString("eventId") == eventId) return
+        }
         pruneExpired(events)
         events.put(event)
         while (events.length() > MAX_EVENTS) events.remove(0)
