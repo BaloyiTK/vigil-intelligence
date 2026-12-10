@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: vigil-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: feat/expo-dev-client-android
+    autoDeployTrigger: checksPass
+    buildCommand: corepack enable && pnpm install --no-frozen-lockfile && pnpm --filter @vigil/api prisma:generate && pnpm --filter @vigil/api build
+    preDeployCommand: pnpm --filter @vigil/api exec prisma migrate deploy --schema prisma/schema.prisma
+    startCommand: pnpm --filter @vigil/api start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vigil-postgres
+          property: connectionString
+      - key: REQUIRE_OWNER_MFA
+        value: "true"
+
+databases:
+  - name: vigil-postgres
+    databaseName: vigil_postgres
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
