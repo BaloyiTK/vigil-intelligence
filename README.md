@@ -4,7 +4,7 @@ VIGIL Intelligence is an Android-first, owner-authorised device location and inc
 
 ## Project status
 
-The repository now contains the API/database foundation, Kotlin Android agent source, and a generated Expo/React Native Android client with Firebase email/password and Spark TOTP sign-in source. Secure enrollment API work (PR #4) and owner-device API work (PR #5) are merged to main. Mobile owner-device UI, dev-client/API URL, offline-queue, and Spark MFA work remains in open PRs. Render still deploys from a separate feature branch that lacks PR #5 and draft PR #11. No physical Android end-to-end test has been completed. See docs/ROADMAP.md for the verified status and dependencies.
+The repository now contains the API/database foundation, Kotlin Android agent source, and a generated Expo/React Native Android client with Firebase email/password and Spark TOTP sign-in source. Secure enrollment API work (PR #4) and owner-device API work (PR #5) are merged to main. The mobile owner-device UI remains open in PR #6 and is wired to the API in draft PR #11; dev-client/API URL, offline-queue, and Spark MFA integration work also remains in open PRs. Render still deploys from a separate feature branch without the PR #5 API or PR #11 integration. No physical Android end-to-end test has been completed. See docs/ROADMAP.md for the verified status and dependencies.
 
 ## Technology
 
