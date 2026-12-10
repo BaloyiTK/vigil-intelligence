@@ -14,7 +14,8 @@ The repository now contains the API/database foundation, Kotlin Android agent so
 - Web command dashboard: React + TypeScript.
 - Maps: Google Maps Platform.
 - Object storage: private Cloudflare R2 buckets.
-- Identity: Firebase Authentication email/password with VIGIL-issued TOTP MFA on Spark (implementation in draft PR #11).\n- Messaging: Firebase Cloud Messaging (FCM); command delivery is still planned.
+- Identity: Firebase Authentication email/password with VIGIL-issued TOTP MFA on Spark (implementation in draft PR #11).
+- Messaging: Firebase Cloud Messaging (FCM); command delivery is still planned.
 - Background processing: Redis-backed queues (planned).
 
 ## Repository layout
