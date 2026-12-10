@@ -53,7 +53,7 @@ export default function FirebaseGate(): React.JSX.Element {
           <Text style={styles.signOut}>{busy ? 'Signing out…' : 'Sign out'}</Text>
         </TouchableOpacity>
       </View>
-      <View style={styles.app}><App /></View>
+      <View style={styles.app}><App firebaseIdToken={firebaseIdToken} /></View>
     </View>
   );
 }

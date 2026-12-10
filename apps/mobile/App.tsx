@@ -11,14 +11,16 @@ import {
   View,
 } from 'react-native';
 import { VigilAgent } from './src/native/VigilAgent';
+import OwnerDevicesScreen from './src/OwnerDevicesScreen';
 
 type DeviceState = 'checking' | 'managed' | 'not-managed' | 'error';
 
-export default function App(): React.JSX.Element {
+export default function App({ firebaseIdToken }: { firebaseIdToken: string }): React.JSX.Element {
   const [deviceState, setDeviceState] = useState<DeviceState>('checking');
   const [locationActive, setLocationActive] = useState(false);
   const [message, setMessage] = useState('Checking this device’s management status…');
   const [busy, setBusy] = useState(false);
+  const [showOwnerDevices, setShowOwnerDevices] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -89,6 +91,21 @@ export default function App(): React.JSX.Element {
     } finally { setBusy(false); }
   };
 
+  if (showOwnerDevices) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={() => setShowOwnerDevices(false)}
+        >
+          <Text style={styles.secondaryText}>Back to device protection</Text>
+        </TouchableOpacity>
+        <OwnerDevicesScreen firebaseIdToken={firebaseIdToken} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -121,6 +138,14 @@ export default function App(): React.JSX.Element {
         </TouchableOpacity>
         <TouchableOpacity style={styles.secondaryButton} onPress={() => void stopSharing()} disabled={busy || !locationActive}>
           <Text style={styles.secondaryText}>Stop location sharing</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.secondaryButton}
+          onPress={() => setShowOwnerDevices(true)}
+          disabled={busy}
+        >
+          <Text style={styles.secondaryText}>Manage owner devices</Text>
         </TouchableOpacity>
 
         <Text style={styles.footer}>VIGIL location is an investigative lead, not proof of a person’s identity or presence.</Text>
