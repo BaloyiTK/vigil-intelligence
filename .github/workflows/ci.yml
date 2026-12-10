@@ -49,8 +49,6 @@ jobs:
           java-version: "17"
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.10.2"
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -62,4 +60,5 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
       - name: Assemble Android debug APK
-        run: gradle -p apps/mobile/android assembleDebug
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug
