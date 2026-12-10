@@ -6,8 +6,8 @@ services:
     region: frankfurt
     branch: feat/expo-dev-client-android
     autoDeployTrigger: checksPass
-    buildCommand: corepack enable && pnpm install --no-frozen-lockfile && pnpm --filter @vigil/api prisma:generate && pnpm --filter @vigil/api build
-    startCommand: pnpm --filter @vigil/api exec prisma migrate deploy --schema prisma/schema.prisma && pnpm --filter @vigil/api start
+    buildCommand: corepack pnpm install --no-frozen-lockfile && corepack pnpm --filter @vigil/api prisma:generate && corepack pnpm --filter @vigil/api build
+    startCommand: corepack pnpm --filter @vigil/api exec prisma migrate deploy --schema prisma/schema.prisma && corepack pnpm --filter @vigil/api start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
