@@ -9,6 +9,7 @@ import {
   Post,
   Req,
   UseGuards,
+  ConflictException,
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Request } from 'express';
@@ -55,26 +56,46 @@ export class DevicesController {
     }
 
     const claims = request.user;
-    const existingUser = await this.prisma.user.findFirst({
-      where: { OR: [{ firebaseUid: claims.uid }, { email: claims.email }] },
-    });
-    let owner;
-    if (existingUser) {
-      if (existingUser.status !== 'ACTIVE') {
+    // Bind identity by immutable Firebase UID first. Never let an email match
+    // silently transfer an account that is already linked to another UID.
+    let owner = await this.prisma.user.findUnique({ where: { firebaseUid: claims.uid } });
+    if (owner) {
+      if (owner.status !== 'ACTIVE') {
         throw new HttpException('This owner account is not active', HttpStatus.FORBIDDEN);
       }
-      owner = await this.prisma.user.update({
-        where: { id: existingUser.id },
-        data: { firebaseUid: claims.uid, email: claims.email, displayName: claims.name || existingUser.displayName },
-      });
+      if (owner.email !== claims.email) {
+        const emailOwner = await this.prisma.user.findUnique({ where: { email: claims.email } });
+        if (emailOwner && emailOwner.id !== owner.id) {
+          throw new ConflictException('This verified email is already linked to another owner account');
+        }
+        owner = await this.prisma.user.update({
+          where: { id: owner.id },
+          data: { email: claims.email, displayName: claims.name || owner.displayName },
+        });
+      }
     } else {
-      owner = await this.prisma.user.create({
-        data: {
-          firebaseUid: claims.uid,
-          email: claims.email,
-          displayName: claims.name || claims.email.split('@')[0],
-        },
-      });
+      const emailOwner = await this.prisma.user.findUnique({ where: { email: claims.email } });
+      if (emailOwner) {
+        if (emailOwner.firebaseUid && emailOwner.firebaseUid !== claims.uid) {
+          throw new ConflictException('This owner account is already linked to a different sign-in identity');
+        }
+        if (emailOwner.status !== 'ACTIVE') {
+          throw new HttpException('This owner account is not active', HttpStatus.FORBIDDEN);
+        }
+        // A verified Firebase email may claim an unlinked legacy owner record.
+        owner = await this.prisma.user.update({
+          where: { id: emailOwner.id },
+          data: { firebaseUid: claims.uid, displayName: claims.name || emailOwner.displayName },
+        });
+      } else {
+        owner = await this.prisma.user.create({
+          data: {
+            firebaseUid: claims.uid,
+            email: claims.email,
+            displayName: claims.name || claims.email.split('@')[0],
+          },
+        });
+      }
     }
 
     const deviceToken = randomBytes(32).toString('base64url');
