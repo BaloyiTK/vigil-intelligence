@@ -155,3 +155,24 @@ model AuditLog {
   @@index([resourceType, resourceId])
   @@index([occurredAt])
 }
+
+
+enum OwnerMfaStatus {
+  PENDING
+  ENABLED
+}
+
+model OwnerMfaCredential {
+  firebaseUid      String         @id
+  encryptedSecret  String
+  status           OwnerMfaStatus @default(PENDING)
+  pendingExpiresAt DateTime?
+  failedAttempts   Int            @default(0)
+  lockedUntil      DateTime?
+  lastAcceptedStep BigInt         @default(-1)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([status, pendingExpiresAt])
+  @@index([lockedUntil])
+}

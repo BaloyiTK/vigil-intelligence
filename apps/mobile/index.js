@@ -1,4 +1,5 @@
+import 'react-native-get-random-values';
 import { registerRootComponent } from 'expo';
-import App from './App';
+import FirebaseGate from './src/FirebaseGate';
 
-registerRootComponent(App);
+registerRootComponent(FirebaseGate);
