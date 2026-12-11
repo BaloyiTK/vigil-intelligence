@@ -10,6 +10,11 @@
     },
     "plugins": [
       "expo-dev-client"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0fa17cf3-244c-40eb-a7b4-d76b43c28e9b"
+      }
+    }
   }
 }
