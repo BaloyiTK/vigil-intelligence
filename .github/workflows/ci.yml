@@ -21,19 +21,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: Print generated lockfile for EAS setup
-        run: |
-          echo LOCKFILE_BEGIN
-          gzip -c pnpm-lock.yaml | base64 -w0
-          echo
-          echo LOCKFILE_END
-      - name: Upload generated pnpm lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: pnpm-lockfile-${{ github.sha }}
-          path: pnpm-lock.yaml
-          if-no-files-found: error
-          retention-days: 1
       - name: Validate Prisma schema
         run: pnpm db:validate
         env:
