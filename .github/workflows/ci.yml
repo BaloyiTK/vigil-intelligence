@@ -2,7 +2,6 @@ name: VIGIL CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -31,6 +30,10 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vigil_ci?schema=public
       - name: Typecheck mobile TypeScript
         run: pnpm --filter @vigil/mobile typecheck
+      - name: Validate Expo SDK dependencies
+        run: pnpm --filter @vigil/mobile exec expo install --check
+      - name: Export Android JavaScript bundle
+        run: pnpm --filter @vigil/mobile exec expo export --platform android
       - name: Typecheck API
         run: pnpm typecheck:api
       - name: Build API
@@ -58,6 +61,7 @@ jobs:
           version: 10.0.0
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: Assemble Android debug APK
+      - name: Assemble Android development-client APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleDebug
+

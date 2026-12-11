@@ -1,4 +1,20 @@
 {
-  "name": "VigilMobile",
-  "displayName": "VIGIL"
+  "expo": {
+    "name": "VIGIL",
+    "slug": "vigil-intelligence",
+    "scheme": "vigil",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.vigil.mobile"
+    },
+    "plugins": [
+      "expo-dev-client"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0fa17cf3-244c-40eb-a7b4-d76b43c28e9b"
+      }
+    }
+  }
 }
