@@ -87,8 +87,8 @@ jobs:
               exit 1
             fi
             LOGS="$(adb logcat -d -t 3000)"
+            if printf '%s' "$LOGS" | grep -E "FATAL EXCEPTION|Process: com\.vigil\.mobile, PID:|Unable to start activity"; then
               printf '%s\n' "$LOGS"
-              printf '%s\\n' "$LOGS"
               exit 1
             fi
             echo "VIGIL remained running for 15 seconds without a fatal startup exception."
