@@ -24,7 +24,7 @@ jobs:
       - name: Print generated lockfile for EAS setup
         run: |
           echo LOCKFILE_BEGIN
-          base64 -w0 pnpm-lock.yaml
+          gzip -c pnpm-lock.yaml | base64 -w0
           echo
           echo LOCKFILE_END
       - name: Upload generated pnpm lockfile
